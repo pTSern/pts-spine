@@ -3,6 +3,7 @@
 const path = require('path');
 const fs = require('fs');
 const { AssetExporter } = require('../lib/asset-exporter');
+const { SpineParser } = require('../lib/spine-parser');
 
 const OUTPUT_KEY = 'pts-spine.output';
 const PREFAB_KEY = 'pts-spine.createPrefab';
@@ -113,6 +114,7 @@ module.exports = Editor.Panel.define({
 .pill-green { background: rgba(63, 185, 80, 0.2); color: #3fb950; }
 .pill-orange { background: rgba(210, 153, 34, 0.2); color: #d29922; }
 .pill-purple { background: rgba(188, 140, 255, 0.2); color: #bc8cff; }
+.pill-blue { background: rgba(88, 166, 255, 0.2); color: #58a6ff; }
 .item.error .name { color: #f85149; }
 button { padding: 4px 10px; background: #21262d; color: #c9d1d9; border: 1px solid #30363d; border-radius: 4px; cursor: pointer; font-size: 11px; }
 button:hover:not(:disabled) { background: #30363d; }
@@ -183,6 +185,8 @@ button:disabled { opacity: 0.45; cursor: default; }
                 path: f.path,
                 name: f.name,
                 hasAtlas: f.hasAtlas,
+                spineVersion: f.spineVersion || '',
+                runtimeFamily: f.runtimeFamily || '3.8',
                 animationsCount: f.animationsCount,
                 skinsCount: f.skinsCount,
                 selected: true,
@@ -210,12 +214,15 @@ button:disabled { opacity: 0.45; cursor: default; }
                                 const dir = path.dirname(f);
                                 const hasAtlas = fs.existsSync(path.join(dir, `${baseName}.atlas`)) ||
                                                 fs.existsSync(path.join(dir, `${baseName}.atlas.txt`));
+                                const ver = SpineParser.detectVersion(parsed);
                                 valid.push({
                                     path: f,
                                     name: baseName,
                                     hasAtlas,
+                                    spineVersion: ver.raw,
+                                    runtimeFamily: ver.runtimeFamily,
                                     animationsCount: parsed.animations ? Object.keys(parsed.animations).length : 0,
-                                    skinsCount: parsed.skins ? Object.keys(parsed.skins).length : 1,
+                                    skinsCount: parsed.skins ? (Array.isArray(parsed.skins) ? parsed.skins.length : Object.keys(parsed.skins).length) : 1,
                                 });
                             }
                         } catch (e) {
@@ -270,6 +277,13 @@ button:disabled { opacity: 0.45; cursor: default; }
 
                 const pills = document.createElement('div');
                 pills.className = 'pills';
+
+                if (item.spineVersion || item.runtimeFamily) {
+                    const verPill = document.createElement('span');
+                    verPill.className = 'pill pill-blue';
+                    verPill.textContent = `v${item.spineVersion || item.runtimeFamily}`;
+                    pills.appendChild(verPill);
+                }
 
                 if (item.hasAtlas) {
                     const atlasPill = document.createElement('span');
@@ -356,7 +370,8 @@ button:disabled { opacity: 0.45; cursor: default; }
                         const createdOutputs = ['bin'];
                         if (res.prefabPath) createdOutputs.push('prefab');
                         if (res.jsonPath) createdOutputs.push('json');
-                        log.ok(`✓ ${item.name}: ${res.metadata.totalFrames} frames [${createdOutputs.join(', ')}] (${res.metadata.binarySize} bytes)`);
+                        const engineLabel = res.metadata.engine ? ` (${res.metadata.engine})` : '';
+                        log.ok(`✓ ${item.name}: ${res.metadata.totalFrames} frames [${createdOutputs.join(', ')}]${engineLabel} (${res.metadata.binarySize} bytes)`);
                         successCount++;
                     } catch (e) {
                         log.error(`✗ ${item.name}: ${e.message}`);

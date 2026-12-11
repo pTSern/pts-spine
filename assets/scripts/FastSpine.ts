@@ -166,6 +166,12 @@ export class FastSpine extends UIRenderer {
         const _list = CC_IEnumList.generator(_data);
         CCClass.Attr.setClassAttr(this, 'defaultAnimation', 'type', "Enum");
         CCClass.Attr.setClassAttr(this, 'defaultAnimation', 'enumList', _list);
+
+        if (EDITOR && this.defaultAnimation && (!this._currentTrack || this._currentTrack.animationName !== this.defaultAnimation)) {
+            if (this._data.findAnimation(this.defaultAnimation)) {
+                this.setAnimation(0, this.defaultAnimation, this.loop);
+            }
+        }
     }
 
     private static _sharedPmaMaterial: Material | null = null;
@@ -362,7 +368,9 @@ export class FastSpine extends UIRenderer {
                     const fs = req('fs');
                     const path = req('path');
                     const ed = (window as any).Editor || (globalThis as any).Editor;
-                    const projPath = (ed && ed.Project && ed.Project.path) ? ed.Project.path : 'E:\\__pTSern\\KingdomMatch';
+                    const projPath = (ed && ed.Project && ed.Project.path)
+                        ? ed.Project.path
+                        : (typeof process !== 'undefined' && typeof process.cwd === 'function' ? process.cwd() : '');
                     const uuid = asset._uuid || asset.uuid;
                     if (uuid && projPath) {
                         const prefix = uuid.substring(0, 2);
@@ -403,8 +411,8 @@ export class FastSpine extends UIRenderer {
             const w = Math.ceil(maxX - minX);
             const h = Math.ceil(maxY - minY);
             uiTrans.setContentSize(w, h);
-            if (w > 0) uiTrans.anchorX = Math.abs(minX) / w;
-            if (h > 0) uiTrans.anchorY = Math.abs(minY) / h;
+            if (w > 0) uiTrans.anchorX = -minX / w;
+            if (h > 0) uiTrans.anchorY = -minY / h;
         }
     }
 
@@ -448,7 +456,15 @@ export class FastSpine extends UIRenderer {
     }
 
     public update(dt: number): void {
-        if (this.paused || !this._data || !this._data.isValid) return;
+        if (!this._data || !this._data.isValid) return;
+
+        if (EDITOR && this.defaultAnimation && (!this._currentTrack || this._currentTrack.animationName !== this.defaultAnimation)) {
+            if (this._data.findAnimation(this.defaultAnimation)) {
+                this.setAnimation(0, this.defaultAnimation, this.loop);
+            }
+        }
+
+        if (this.paused) return;
 
         const effectiveDt = dt * this.timeScale;
         if (effectiveDt === 0) return;

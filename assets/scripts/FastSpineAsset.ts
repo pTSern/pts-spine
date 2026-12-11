@@ -41,7 +41,9 @@ export class FastSpineAsset extends pTSAsset {
                 const fs = req('fs');
                 const path = req('path');
                 const ed = (window as any).Editor || (globalThis as any).Editor;
-                const projPath = (ed && ed.Project && ed.Project.path) ? ed.Project.path : 'E:\\__pTSern\\KingdomMatch';
+                const projPath = (ed && ed.Project && ed.Project.path)
+                    ? ed.Project.path
+                    : (typeof process !== 'undefined' && typeof process.cwd === 'function' ? process.cwd() : '');
                 const uuid = asset._uuid || asset.uuid;
                 if (uuid && projPath) {
                     const prefix = uuid.substring(0, 2);

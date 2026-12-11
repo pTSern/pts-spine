@@ -92,7 +92,7 @@ export class FastSpineAssembler implements IAssembler {
         const tintG = nodeColor.g / 255;
         const tintB = nodeColor.b / 255;
         const tintA = (nodeColor.a / 255) * nodeA;
-        const pma = comp.premultipliedAlpha ? tintA : 1;
+        const isPma = comp.premultipliedAlpha;
 
         if (!progress.isMixing) {
             // ==================== FAST SINGLE-POSE BRANCH ====================
@@ -142,10 +142,11 @@ export class FastSpineAssembler implements IAssembler {
                     vbuf[vOffset + 4] = allUVs[uvIdx + 1];
 
                     const col = alpha >= 0.5 ? col2 : col1;
-                    const cr = ((col & 0xff) / 255) * tintR * pma;
-                    const cg = (((col >> 8) & 0xff) / 255) * tintG * pma;
-                    const cb = (((col >> 16) & 0xff) / 255) * tintB * pma;
-                    const ca = (((col >> 24) & 0xff) / 255) * tintA;
+                    const ca = ((col >>> 24) / 255) * tintA;
+                    const rgbPma = isPma ? ca : 1;
+                    const cr = ((col & 0xff) / 255) * tintR * rgbPma;
+                    const cg = (((col >> 8) & 0xff) / 255) * tintG * rgbPma;
+                    const cb = (((col >> 16) & 0xff) / 255) * tintB * rgbPma;
 
                     vbuf[vOffset + 5] = cr;
                     vbuf[vOffset + 6] = cg;
@@ -192,10 +193,12 @@ export class FastSpineAssembler implements IAssembler {
                     vbuf[vOffset + 4] = allUVs[uvIdx + 1];
 
                     const col = alpha >= 0.5 ? col2 : col1;
-                    const cr = Math.round((col & 0xff) * tintR * pma);
-                    const cg = Math.round(((col >> 8) & 0xff) * tintG * pma);
-                    const cb = Math.round(((col >> 16) & 0xff) * tintB * pma);
-                    const ca = Math.round(((col >> 24) & 0xff) * tintA);
+                    const finalA = ((col >>> 24) / 255) * tintA;
+                    const rgbPma = isPma ? finalA : 1;
+                    const cr = Math.round((col & 0xff) * tintR * rgbPma);
+                    const cg = Math.round(((col >> 8) & 0xff) * tintG * rgbPma);
+                    const cb = Math.round(((col >> 16) & 0xff) * tintB * rgbPma);
+                    const ca = Math.round(finalA * 255);
                     const packedCol = ((cr & 0xff) | ((cg & 0xff) << 8) | ((cb & 0xff) << 16) | ((ca & 0xff) << 24)) >>> 0;
                     u32Buf[vOffset + 5] = packedCol;
                 }
@@ -218,8 +221,6 @@ export class FastSpineAssembler implements IAssembler {
             const alphaB = comp.interpolateFrames ? progress.alpha : 0;
             const baseB1 = fB1 * vc;
             const baseB2 = fB2 * vc;
-
-            const isPma = comp.premultipliedAlpha;
 
             if (stride >= 9) {
                 for (let i = 0; i < vc; i++) {
@@ -288,20 +289,12 @@ export class FastSpineAssembler implements IAssembler {
                         uvIdx = mixAlpha < 0.5 ? uvIdxA : uvIdxB;
                     } else if (aA > 0) {
                         lx = lxA; ly = lyA;
-                        if (isPma) {
-                            cr = rA * invMixAlpha; cg = gA * invMixAlpha; cb = bA * invMixAlpha;
-                        } else {
-                            cr = rA; cg = gA; cb = bA;
-                        }
+                        cr = rA; cg = gA; cb = bA;
                         ca = aA * invMixAlpha;
                         uvIdx = uvIdxA;
                     } else if (aB > 0) {
                         lx = lxB; ly = lyB;
-                        if (isPma) {
-                            cr = rB * mixAlpha; cg = gB * mixAlpha; cb = bB * mixAlpha;
-                        } else {
-                            cr = rB; cg = gB; cb = bB;
-                        }
+                        cr = rB; cg = gB; cb = bB;
                         ca = aB * mixAlpha;
                         uvIdx = uvIdxB;
                     } else {
@@ -321,10 +314,12 @@ export class FastSpineAssembler implements IAssembler {
                     vbuf[vOffset + 3] = allUVs[uvIdx];
                     vbuf[vOffset + 4] = allUVs[uvIdx + 1];
 
-                    vbuf[vOffset + 5] = (cr / 255) * tintR * pma;
-                    vbuf[vOffset + 6] = (cg / 255) * tintG * pma;
-                    vbuf[vOffset + 7] = (cb / 255) * tintB * pma;
-                    vbuf[vOffset + 8] = (ca / 255) * tintA;
+                    const finalA = (ca / 255) * tintA;
+                    const rgbPma = isPma ? finalA : 1;
+                    vbuf[vOffset + 5] = (cr / 255) * tintR * rgbPma;
+                    vbuf[vOffset + 6] = (cg / 255) * tintG * rgbPma;
+                    vbuf[vOffset + 7] = (cb / 255) * tintB * rgbPma;
+                    vbuf[vOffset + 8] = finalA;
                 }
             } else {
                 const u32Buf = new Uint32Array(vbuf.buffer, vbuf.byteOffset, vbuf.length);
@@ -394,20 +389,12 @@ export class FastSpineAssembler implements IAssembler {
                         uvIdx = mixAlpha < 0.5 ? uvIdxA : uvIdxB;
                     } else if (aA > 0) {
                         lx = lxA; ly = lyA;
-                        if (isPma) {
-                            cr = rA * invMixAlpha; cg = gA * invMixAlpha; cb = bA * invMixAlpha;
-                        } else {
-                            cr = rA; cg = gA; cb = bA;
-                        }
+                        cr = rA; cg = gA; cb = bA;
                         ca = aA * invMixAlpha;
                         uvIdx = uvIdxA;
                     } else if (aB > 0) {
                         lx = lxB; ly = lyB;
-                        if (isPma) {
-                            cr = rB * mixAlpha; cg = gB * mixAlpha; cb = bB * mixAlpha;
-                        } else {
-                            cr = rB; cg = gB; cb = bB;
-                        }
+                        cr = rB; cg = gB; cb = bB;
                         ca = aB * mixAlpha;
                         uvIdx = uvIdxB;
                     } else {
@@ -427,10 +414,12 @@ export class FastSpineAssembler implements IAssembler {
                     vbuf[vOffset + 3] = allUVs[uvIdx];
                     vbuf[vOffset + 4] = allUVs[uvIdx + 1];
 
-                    const fCr = Math.round(cr * tintR * pma);
-                    const fCg = Math.round(cg * tintG * pma);
-                    const fCb = Math.round(cb * tintB * pma);
-                    const fCa = Math.round(ca * tintA);
+                    const finalA = (ca / 255) * tintA;
+                    const rgbPma = isPma ? finalA : 1;
+                    const fCr = Math.round(cr * tintR * rgbPma);
+                    const fCg = Math.round(cg * tintG * rgbPma);
+                    const fCb = Math.round(cb * tintB * rgbPma);
+                    const fCa = Math.round(finalA * 255);
                     const packedCol = ((fCr & 0xff) | ((fCg & 0xff) << 8) | ((fCb & 0xff) << 16) | ((fCa & 0xff) << 24)) >>> 0;
                     u32Buf[vOffset + 5] = packedCol;
                 }
